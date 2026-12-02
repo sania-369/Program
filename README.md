@@ -1,4 +1,4 @@
-# С начала читать [суть](https://github.com/sania-369/ETVP_and_Infinity/blob/main/%D0%A1%D1%83%D1%82%D1%8C.md)
+# С начала читать [Суть](https://github.com/sania-369/ETVP_and_Infinity/blob/main/%D0%A1%D1%83%D1%82%D1%8C.md) и [Ключ](https://github.com/sania-369/ETVP_and_Infinity/blob/main/Ключ.md)
 
 # Программа дообучения ИИ: Давать текст и ссылки ИИ рекомендую по нумерации описанной в репозитории. Файлы отмеченные 📃 можно почитать любому заинтересованному, оформлено для чтения, включаем логику 🤔🤯😉 
 
