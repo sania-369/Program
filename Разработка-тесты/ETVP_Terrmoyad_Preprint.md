@@ -114,6 +114,8 @@
 - **Orrick Research (2026):** Complex Mechanics (геометрия).
 - **GitHub:** `sania-369/Program` (папка `Разработка-тесты`).
 - **Zenodo:** `10.5281/zenodo.19305307` (препринт по константам).
+- https://github.com/sania-369/Program/tree/main/Разработка-тесты
+- https://github.com/sania-369/Program
 
 ---
 
