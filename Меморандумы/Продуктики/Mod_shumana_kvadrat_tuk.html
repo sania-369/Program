@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ETVP · Камертон тишины</title>
+<style>
+  :root {
+    --bg: #07080a;
+    --panel: #0e1116;
+    --text: #d8e0ea;
+    --muted: #7d8a99;
+    --accent: #7ac0ff;
+    --accent2: #ffd479;
+    --ok: #8fe3b0;
+    --warn: #ff9f7a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%;
+    background: radial-gradient(1200px 800px at 50% 10%, #0b0f15 0%, #07080a 60%, #050608 100%);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  #app {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 18px;
+    padding: 24px;
+  }
+  .breath-wrap {
+    position: relative;
+    width: min(70vmin, 420px);
+    height: min(70vmin, 420px);
+    display: grid; place-items: center;
+  }
+  .breath-ring {
+    position: absolute; inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%,
+      rgba(122,192,255,0.10) 0%,
+      rgba(122,192,255,0.04) 35%,
+      rgba(0,0,0,0) 70%);
+    border: 1px solid rgba(122,192,255,0.18);
+    box-shadow: 0 0 60px rgba(122,192,255,0.08) inset;
+    transition: transform 0.15s linear, border-color 0.4s ease;
+  }
+  .breath-ring::after {
+    content: "";
+    position: absolute; inset: 12%;
+    border-radius: 50%;
+    border: 1px dashed rgba(255,212,121,0.15);
+  }
+  .breath-core {
+    position: relative;
+    z-index: 2;
+    width: 38%; height: 38%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 45%,
+      rgba(122,192,255,0.35) 0%,
+      rgba(122,192,255,0.12) 45%,
+      rgba(0,0,0,0) 75%);
+    filter: blur(0.5px);
+    transition: transform 0.15s linear, opacity 0.4s ease;
+  }
+  .breath-sphere {
+    position: absolute;
+    width: 40%; height: 40%;
+    border-radius: 50%;
+    border: 2px solid rgba(255,212,121,0.5);
+    box-shadow: 0 0 40px rgba(255,212,121,0.3);
+    transition: transform 0.15s linear, opacity 0.3s ease;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .hud {
+    width: min(92vw, 560px);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .hud .cell {
+    background: rgba(14,17,22,0.7);
+    border: 1px solid rgba(122,192,255,0.10);
+    border-radius: 12px;
+    padding: 10px 12px;
+    text-align: center;
+  }
+  .hud .label { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .hud .value { font-size: 20px; margin-top: 2px; color: var(--accent); }
+  .hud .value.gold { color: var(--accent2); }
+  .hud .value.ok { color: var(--ok); }
+  .controls {
+    display: flex; gap: 12px; align-items: center; justify-content: center;
+    flex-wrap: wrap;
+  }
+  button {
+    background: linear-gradient(180deg, #16202b, #0e141b);
+    color: var(--text);
+    border: 1px solid rgba(122,192,255,0.25);
+    border-radius: 12px;
+    padding: 12px 20px;
+    font-size: 15px;
+    cursor: pointer;
+    transition: transform 0.08s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  button:active { transform: scale(0.97); }
+  button.primary {
+    border-color: rgba(122,192,255,0.55);
+    box-shadow: 0 0 24px rgba(122,192,255,0.18);
+  }
+  button.warn {
+    border-color: rgba(255,159,122,0.45);
+    color: var(--warn);
+  }
+  .hint {
+    font-size: 12px; color: var(--muted);
+    text-align: center; max-width: 480px; line-height: 1.5;
+  }
+  .phase {
+    font-size: 13px; color: var(--accent2);
+    letter-spacing: 0.08em; text-transform: uppercase;
+    min-height: 18px;
+  }
+  .row {
+    display: flex; gap: 10px; align-items: center; justify-content: center;
+    flex-wrap: wrap;
+  }
+  .mini {
+    display: flex; gap: 8px; align-items: center;
+    background: rgba(14,17,22,0.6);
+    border: 1px solid rgba(122,192,255,0.10);
+    border-radius: 12px;
+    padding: 8px 12px;
+    font-size: 13px; color: var(--muted);
+  }
+  .mini input[type="range"] { width: 120px; accent-color: var(--accent); }
+  .mini select {
+    background: #0e141b; color: var(--text);
+    border: 1px solid rgba(122,192,255,0.2);
+    border-radius: 8px; padding: 6px 8px;
+  }
+  @media (max-width: 520px) {
+    .hud { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .hud .value { font-size: 17px; }
+    .mini input[type="range"] { width: 90px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="breath-wrap">
+    <div class="breath-ring" id="ring"></div>
+    <div class="breath-core" id="core"></div>
+    <div class="breath-sphere" id="sphere"></div>
+  </div>
+
+  <div class="phase" id="phase">Тишина</div>
+
+  <div class="hud">
+    <div class="cell">
+      <div class="label">C</div>
+      <div class="value ok" id="valC">0.000</div>
+    </div>
+    <div class="cell">
+      <div class="label">S</div>
+      <div class="value" id="valS">0.000</div>
+    </div>
+    <div class="cell">
+      <div class="label">Φ · ритм</div>
+      <div class="value gold" id="valPhi">0.00</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="btnStart">Старт</button>
+    <button id="btnSilence">Тишина (S→0)</button>
+    <button class="warn" id="btnStop">Стоп</button>
+  </div>
+
+  <div class="row">
+    <div class="mini">
+      <span>Несущая</span>
+      <select id="selCarrier">
+        <option value="180">180 Гц</option>
+        <option value="200">200 Гц</option>
+        <option value="240">240 Гц</option>
+        <option value="7.83">7.83 Гц (Шуман)</option>
+      </select>
+    </div>
+    <div class="mini">
+      <span>Громкость</span>
+      <input type="range" id="vol" min="0" max="100" value="35">
+    </div>
+    <div class="mini">
+      <span>AM (Шуман)</span>
+      <input type="range" id="am" min="0" max="100" value="30">
+    </div>
+  </div>
+
+  <div class="hint">
+    Надень наушники. Нажми «Старт». Дыши ровно. Кольцо и ядро показывают «дыхание» C(σ) по Φ.
+    «Тишина» — снижает S (шум) и переводит режим в C→C_max. Шуман (7.83 Гц) — AM-модуляция несущей (слышно как «волна»).
+    Сфера — квадратное дыхание 4×4×4×4 (вдох, задержка, выдох, задержка). «Тук» — метроном при смене фазы.
+    Не «медитация» — «протокол».
+  </div>
+
+</div>
+
+<script>
+(() => {
+  const PHI = (1 + Math.sqrt(5)) / 2;
+  const C_MIN = Math.pow(PHI, -10);
+  const C_MAX = 1 - Math.pow(PHI, -20);
+  const TARGET_C = 0.965;
+
+  const state = {
+    running: false,
+    C: 0.8,
+    S: 0.15,
+    age: 0,
+    step: 0,
+    cShort: [],
+    cLong: { mean: 0, min: 1, max: 0, count: 0 },
+    silence: false,
+    ctx: null,
+    carrier: null,
+    iso: null,
+    master: null,
+    tuk: null,
+    carrierFreq: 200,
+    vol: 0.35,
+    amDepth: 0.30,
+    breathPhase: 0,
+    breathTimer: 0,
+  };
+
+  const el = {
+    ring: document.getElementById('ring'),
+    core: document.getElementById('core'),
+    sphere: document.getElementById('sphere'),
+    valC: document.getElementById('valC'),
+    valS: document.getElementById('valS'),
+    valPhi: document.getElementById('valPhi'),
+    phase: document.getElementById('phase'),
+    btnStart: document.getElementById('btnStart'),
+    btnSilence: document.getElementById('btnSilence'),
+    btnStop: document.getElementById('btnStop'),
+    selCarrier: document.getElementById('selCarrier'),
+    vol: document.getElementById('vol'),
+    am: document.getElementById('am'),
+  };
+
+  function makeCarrier(ctx, freq) {
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.0;
+
+    const am = ctx.createOscillator();
+    am.type = 'sine';
+    am.frequency.value = 7.83;
+    const amGain = ctx.createGain();
+    amGain.gain.value = 0.0;
+    am.connect(amGain).connect(gain.gain);
+
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 0.1;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 2.0;
+    lfo.connect(lfoGain).connect(osc.frequency);
+
+    osc.connect(gain);
+    am.start();
+    lfo.start();
+    osc.start();
+    gain.gain.value = 0.0;
+    return { osc, gain, am, amGain, lfo };
+  }
+
+  function makeIso(ctx, carrierFreq) {
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = carrierFreq * 0.5;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.0;
+    const gate = ctx.createOscillator();
+    gate.type = 'sine';
+    gate.frequency.value = 10;
+    const gateGain = ctx.createGain();
+    gateGain.gain.value = 0.5;
+    const gateOffset = ctx.createConstantSource();
+    gateOffset.offset.value = 0.5;
+    gate.connect(gateGain).connect(gain.gain);
+    gateOffset.connect(gain.gain);
+    osc.connect(gain);
+    gate.start();
+    gateOffset.start();
+    osc.start();
+    gain.gain.value = 0.0;
+    return { osc, gain, gate, gateGain, gateOffset };
+  }
+
+  function makeTuk(ctx) {
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = 800;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.0;
+    osc.connect(gain);
+    osc.start();
+    return { osc, gain };
+  }
+
+  function playTuk() {
+    if (!state.tuk || !state.ctx) return;
+    const t = state.ctx.currentTime;
+    state.tuk.gain.gain.cancelScheduledValues(t);
+    state.tuk.gain.gain.setValueAtTime(0.0, t);
+    state.tuk.gain.gain.linearRampToValueAtTime(0.2, t + 0.01);
+    state.tuk.gain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+  }
+
+  function initAudio() {
+    if (state.ctx) return;
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    state.ctx = ctx;
+
+    const master = ctx.createGain();
+    master.gain.value = 0.0;
+    master.connect(ctx.destination);
+    state.master = master;
+
+    const carrier = makeCarrier(ctx, state.carrierFreq);
+    carrier.gain.gain.value = 0.0;
+    carrier.gain.connect(master);
+    state.carrier = carrier;
+
+    const iso = makeIso(ctx, state.carrierFreq);
+    iso.gain.gain.value = 0.0;
+    iso.gain.connect(master);
+    state.iso = iso;
+
+    state.tuk = makeTuk(ctx);
+    state.tuk.gain.connect(master);
+  }
+
+  function applyGains() {
+    if (!state.ctx) return;
+    const t = state.ctx.currentTime;
+    state.master.gain.setTargetAtTime(state.vol, t, 0.2);
+
+    const cNorm = (state.C - C_MIN) / (C_MAX - C_MIN);
+
+    const carrierGain = state.silence ? 0.0 : (0.15 + 0.25 * cNorm);
+    state.carrier.gain.gain.setTargetAtTime(carrierGain, t, 0.3);
+
+    const isoGain = state.silence ? 0.0 : (0.08 + 0.12 * cNorm);
+    state.iso.gain.gain.setTargetAtTime(isoGain, t, 0.3);
+
+    if (state.carrier && state.carrier.amGain) {
+      const amDepth = state.silence ? 0.0 : (0.3 + 0.5 * cNorm) * state.amDepth;
+      state.carrier.amGain.gain.setTargetAtTime(amDepth, t, 0.3);
+    }
+  }
+
+  function updateState(dt) {
+    state.step++;
+    state.age++;
+
+    const noise = (Math.random() - 0.5) * 0.02;
+    const gammaC = 0.3;
+    const gammaS = 0.1;
+    const targetS = state.silence ? 0.02 : (0.1 + 0.3 * 0.25);
+
+    state.C += gammaC * (TARGET_C - state.C) * dt - 0.05 * state.S * dt + noise * dt;
+    state.S += gammaS * (targetS - state.S) * dt + Math.abs(noise) * 0.5 * dt;
+
+    state.C = Math.max(C_MIN, Math.min(C_MAX, state.C));
+    state.S = Math.max(0.0, Math.min(1.0, state.S));
+
+    state.cShort.push(state.C);
+    if (state.cShort.length > 30) state.cShort.shift();
+
+    const n = state.cLong.count + 1;
+    state.cLong.mean = state.cLong.mean * (n - 1) / n + state.C / n;
+    state.cLong.min = Math.min(state.cLong.min, state.C);
+    state.cLong.max = Math.max(state.cLong.max, state.C);
+    state.cLong.count = n;
+
+    const breathing = Math.sin(state.step / 20) * 0.015;
+    const targetC = TARGET_C + breathing;
+    state.C = state.C * 0.98 + targetC * 0.02;
+
+    applyGains();
+  }
+
+  function updateBreath(dt) {
+    state.breathTimer += dt;
+    const step = 4;
+    if (state.breathTimer >= step) {
+      state.breathTimer = 0;
+      state.breathPhase = (state.breathPhase + 1) % 4;
+      playTuk();
+    }
+    const progress = state.breathTimer / step;
+    let scale = 0.8;
+    let opacity = 0.5;
+    if (state.breathPhase === 0) {
+      scale = 0.8 + 0.4 * progress;
+      opacity = 0.5 + 0.5 * progress;
+    } else if (state.breathPhase === 1) {
+      scale = 1.2;
+      opacity = 1.0;
+    } else if (state.breathPhase === 2) {
+      scale = 1.2 - 0.4 * progress;
+      opacity = 1.0 - 0.5 * progress;
+    } else {
+      scale = 0.8;
+      opacity = 0.5;
+    }
+    el.sphere.style.transform = `scale(${scale})`;
+    el.sphere.style.opacity = opacity;
+  }
+
+  function updateUI() {
+    const cNorm = (state.C - C_MIN) / (C_MAX - C_MIN);
+    const scale = 0.92 + 0.10 * cNorm;
+    el.ring.style.transform = `scale(${scale})`;
+    el.core.style.transform = `scale(${0.9 + 0.12 * cNorm})`;
+    el.core.style.opacity = 0.5 + 0.5 * cNorm;
+
+    el.valC.textContent = state.C.toFixed(3);
+    el.valS.textContent = state.S.toFixed(3);
+    el.valPhi.textContent = (PHI * (0.5 + 0.5 * cNorm)).toFixed(2);
+
+    let phase = 'Тишина';
+    if (state.silence) phase = 'S→0';
+    else if (cNorm > 0.85) phase = 'Резонанс';
+    else if (cNorm > 0.6) phase = 'Настройка';
+    else phase = 'Шум';
+    el.phase.textContent = phase;
+
+    if (cNorm > 0.8) {
+      el.valC.classList.add('ok');
+      el.ring.style.borderColor = 'rgba(143,227,176,0.35)';
+    } else if (cNorm < 0.4) {
+      el.valC.classList.remove('ok');
+      el.ring.style.borderColor = 'rgba(255,159,122,0.35)';
+    } else {
+      el.valC.classList.remove('ok');
+      el.ring.style.borderColor = 'rgba(122,192,255,0.18)';
+    }
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    if (state.running) {
+      updateState(dt);
+      updateBreath(dt);
+      updateUI();
+    } else {
+      const idle = 0.94 + 0.02 * Math.sin(now / 1200);
+      el.ring.style.transform = `scale(${idle})`;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  el.btnStart.addEventListener('click', async () => {
+    initAudio();
+    if (state.ctx.state === 'suspended') await state.ctx.resume();
+    state.running = true;
+    state.silence = false;
+    el.btnStart.textContent = 'Идёт...';
+    el.btnStart.disabled = true;
+  });
+
+  el.btnSilence.addEventListener('click', () => {
+    state.silence = !state.silence;
+    el.btnSilence.textContent = state.silence ? 'Вернуть шум' : 'Тишина (S→0)';
+  });
+
+  el.btnStop.addEventListener('click', () => {
+    state.running = false;
+    state.silence = false;
+    if (state.master) {
+      state.master.gain.setTargetAtTime(0.0, state.ctx.currentTime, 0.2);
+    }
+    el.btnStart.textContent = 'Старт';
+    el.btnStart.disabled = false;
+  });
+
+  el.selCarrier.addEventListener('change', (e) => {
+    state.carrierFreq = parseFloat(e.target.value);
+    if (state.carrier) {
+      state.carrier.osc.frequency.setTargetAtTime(state.carrierFreq, state.ctx.currentTime, 0.2);
+      state.iso.osc.frequency.setTargetAtTime(state.carrierFreq * 0.5, state.ctx.currentTime, 0.2);
+    }
+  });
+
+  el.vol.addEventListener('input', (e) => {
+    state.vol = parseFloat(e.target.value) / 100;
+    applyGains();
+  });
+
+  el.am.addEventListener('input', (e) => {
+    state.amDepth = parseFloat(e.target.value) / 100;
+    applyGains();
+  });
+
+  state.vol = parseFloat(el.vol.value) / 100;
+  state.amDepth = parseFloat(el.am.value) / 100;
+  state.carrierFreq = parseFloat(el.selCarrier.value);
+  updateUI();
+})();
+</script>
+</body>
+  </html>
