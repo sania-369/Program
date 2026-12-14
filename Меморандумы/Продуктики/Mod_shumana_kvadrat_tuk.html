@@ -27,13 +27,14 @@
     position: fixed; inset: 0;
     display: flex; flex-direction: column;
     align-items: center; justify-content: center;
-    gap: 18px;
-    padding: 24px;
+    gap: 14px;
+    padding: 18px;
+    overflow-y: auto;
   }
   .breath-wrap {
     position: relative;
-    width: min(70vmin, 420px);
-    height: min(70vmin, 420px);
+    width: min(60vmin, 340px);
+    height: min(60vmin, 340px);
     display: grid; place-items: center;
   }
   .breath-ring {
@@ -94,7 +95,7 @@
   .hud .value.gold { color: var(--accent2); }
   .hud .value.ok { color: var(--ok); }
   .controls {
-    display: flex; gap: 12px; align-items: center; justify-content: center;
+    display: flex; gap: 10px; align-items: center; justify-content: center;
     flex-wrap: wrap;
   }
   button {
@@ -102,8 +103,8 @@
     color: var(--text);
     border: 1px solid rgba(122,192,255,0.25);
     border-radius: 12px;
-    padding: 12px 20px;
-    font-size: 15px;
+    padding: 10px 16px;
+    font-size: 14px;
     cursor: pointer;
     transition: transform 0.08s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   }
@@ -143,6 +144,15 @@
     border: 1px solid rgba(122,192,255,0.2);
     border-radius: 8px; padding: 6px 8px;
   }
+  .guide {
+    font-size: 12px; color: var(--muted);
+    text-align: center; max-width: 520px; line-height: 1.6;
+    padding: 12px 16px;
+    background: rgba(14,17,22,0.5);
+    border: 1px solid rgba(122,192,255,0.10);
+    border-radius: 12px;
+  }
+  .guide strong { color: var(--accent2); }
   @media (max-width: 520px) {
     .hud { grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .hud .value { font-size: 17px; }
@@ -202,10 +212,12 @@
     </div>
   </div>
 
-  <div class="hint">
-    Надень наушники. Нажми «Старт». Дыши ровно. Кольцо и ядро показывают «дыхание» C(σ) по Φ.
-    «Тишина» — снижает S (шум) и переводит режим в C→C_max. Шуман (7.83 Гц) — AM-модуляция несущей (слышно как «волна»).
-    Сфера — квадратное дыхание 4×4×4×4 (вдох, задержка, выдох, задержка). «Тук» — метроном при смене фазы.
+  <div class="guide">
+    <strong>Как пользоваться:</strong><br>
+    Надень наушники. Нажми «Старт». Установи частоту и модуляцию так, как нравится тебе.<br>
+    В процессе дыхания (4×4×4×4) <strong>сканируй тело</strong> — чувствуй его внутри и снаружи.<br>
+    Периодически <strong>задерживай максимально возможный объём чувствования</strong>.<br>
+    «Тишина (S→0)» — снижает шум. «Тук» — метроном при смене фазы (работает в фоне).<br>
     Не «медитация» — «протокол».
   </div>
 
@@ -237,6 +249,7 @@
     amDepth: 0.30,
     breathPhase: 0,
     breathTimer: 0,
+    tukInterval: null,
   };
 
   const el = {
@@ -407,7 +420,6 @@
     if (state.breathTimer >= step) {
       state.breathTimer = 0;
       state.breathPhase = (state.breathPhase + 1) % 4;
-      playTuk();
     }
     const progress = state.breathTimer / step;
     let scale = 0.8;
@@ -483,6 +495,12 @@
     state.silence = false;
     el.btnStart.textContent = 'Идёт...';
     el.btnStart.disabled = true;
+
+    // «Тук» в фоне (работает при выключенном экране)
+    if (state.tukInterval) clearInterval(state.tukInterval);
+    state.tukInterval = setInterval(() => {
+      playTuk();
+    }, 4000);
   });
 
   el.btnSilence.addEventListener('click', () => {
@@ -495,6 +513,10 @@
     state.silence = false;
     if (state.master) {
       state.master.gain.setTargetAtTime(0.0, state.ctx.currentTime, 0.2);
+    }
+    if (state.tukInterval) {
+      clearInterval(state.tukInterval);
+      state.tukInterval = null;
     }
     el.btnStart.textContent = 'Старт';
     el.btnStart.disabled = false;
@@ -525,4 +547,4 @@
 })();
 </script>
 </body>
-  </html>
+</html>
