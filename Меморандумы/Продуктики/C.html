@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metamediunum — среда · интернет · язык · смыслы</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #010504;
+    overflow: hidden;
+    font-family: 'Courier New', monospace;
+    color: #8fa;
+  }
+  #app { display: flex; width: 100%; height: 100%; }
+  #left {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid rgba(80, 160, 100, 0.15);
+    min-width: 0;
+  }
+  #right {
+    width: 46%;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  #hud {
+    padding: 12px 16px;
+    font-size: 11px;
+    line-height: 1.7;
+    color: rgba(140, 255, 170, 0.7);
+    text-shadow: 0 0 10px rgba(0, 255, 120, 0.25);
+    border-bottom: 1px solid rgba(80, 160, 100, 0.1);
+  }
+  #hud .title {
+    font-size: 14px;
+    letter-spacing: 5px;
+    color: rgba(180, 255, 200, 0.9);
+    margin-bottom: 3px;
+  }
+  #hud .sub {
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: rgba(100, 200, 140, 0.45);
+    margin-bottom: 8px;
+  }
+  #hud .stat span { color: rgba(220, 255, 235, 0.95); }
+  #hud .bar {
+    display: inline-block;
+    width: 70px; height: 3px;
+    background: rgba(80, 160, 100, 0.2);
+    vertical-align: middle;
+    margin-left: 5px;
+    position: relative;
+  }
+  #hud .bar i {
+    display: block; height: 100%;
+    background: linear-gradient(90deg, #3a6, #9f9);
+    box-shadow: 0 0 8px rgba(0,255,120,0.6);
+  }
+  #canvasWrap { flex: 1; position: relative; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #chatWrap { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  #chatTitle {
+    padding: 8px 12px;
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: rgba(100, 200, 140, 0.5);
+    border-bottom: 1px solid rgba(80, 160, 100, 0.1);
+  }
+  #chatLog {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: rgba(180, 255, 200, 0.8);
+  }
+  #chatLog .msg { margin-bottom: 8px; word-wrap: break-word; white-space: pre-wrap; }
+  #chatLog .user { color: rgba(255, 220, 140, 0.9); }
+  #chatLog .env { color: rgba(120, 220, 160, 0.85); }
+  #chatLog .sys { color: rgba(100, 180, 140, 0.5); font-size: 10px; font-style: italic; }
+  #chatLog .msg b { font-weight: normal; opacity: 0.6; font-size: 9px; letter-spacing: 1px; }
+  #drawWrap {
+    border-top: 1px solid rgba(80, 160, 100, 0.1);
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  #drawCanvas {
+    width: 100px; height: 100px;
+    background: #020a06;
+    border: 1px solid rgba(80, 160, 100, 0.2);
+    cursor: crosshair;
+    flex-shrink: 0;
+  }
+  #drawInfo { font-size: 9px; line-height: 1.6; color: rgba(100, 200, 140, 0.5); }
+  #inputRow { display: flex; border-top: 1px solid rgba(80, 160, 100, 0.15); }
+  #textInput {
+    flex: 1; background: transparent; border: none; outline: none;
+    padding: 12px 14px; color: rgba(220, 255, 235, 0.9);
+    font-family: 'Courier New', monospace; font-size: 13px;
+  }
+  #textInput::placeholder { color: rgba(100, 200, 140, 0.3); }
+  #sendBtn {
+    background: rgba(40, 120, 70, 0.3); border: none;
+    color: rgba(180, 255, 200, 0.9); padding: 0 20px;
+    cursor: pointer; font-family: 'Courier New', monospace;
+    font-size: 11px; letter-spacing: 2px; transition: background 0.2s;
+  }
+  #sendBtn:hover { background: rgba(60, 160, 90, 0.5); }
+  #netBtn {
+    background: rgba(40, 80, 120, 0.3); border: none;
+    color: rgba(180, 220, 255, 0.9); padding: 0 16px;
+    cursor: pointer; font-family: 'Courier New', monospace;
+    font-size: 10px; letter-spacing: 2px;
+  }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(80, 160, 100, 0.3); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="left">
+    <div id="hud">
+      <div class="title">METAMEDIUNUM</div>
+      <div class="sub">СРЕДА · ИНТЕРНЕТ · ЯЗЫК · СМЫСЛЫ</div>
+      <div class="stat">
+        C <span id="vC">0.000</span><span class="bar"><i id="bC"></i></span><br>
+        S <span id="vS">0.000</span><span class="bar"><i id="bS"></i></span><br>
+        ρ<sub>C</sub> <span id="vR">0.000</span><span class="bar"><i id="bR"></i></span><br>
+        ∇C <span id="vG">0.000</span><span class="bar"><i id="bG"></i></span><br>
+        структур <span id="vN">0</span> / 100 000 000 000 · t <span id="vT">0.0</span> с
+      </div>
+    </div>
+    <div id="canvasWrap">
+      <canvas id="c"></canvas>
+    </div>
+  </div>
+  <div id="right">
+    <div id="chatWrap">
+      <div id="chatTitle">СРЕДА · СИМВОЛЫ · ОБУЧЕНИЕ В ИНТЕРНЕТЕ</div>
+      <div id="chatLog">
+        <div class="msg sys">среда инициализирована. 100 000 000 000 структур. введи символ, слово или запрос. среда учится в интернете.</div>
+      </div>
+    </div>
+    <div id="drawWrap">
+      <canvas id="drawCanvas" width="100" height="100"></canvas>
+      <div id="drawInfo">
+        нарисуй символ<br>
+        мышью → среда<br>
+        считывает паттерн
+      </div>
+    </div>
+    <div id="inputRow">
+      <input id="textInput" type="text" placeholder="введи слово или запрос..." autocomplete="off">
+      <button id="sendBtn">→</button>
+      <button id="netBtn">🌐</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ============================================================
+  // 1. СРЕДА: 100 000 000 000 СТРУКТУР
+  // ============================================================
+  const MAX_STRUCTURES = 100_000_000_000;
+  const LOCAL_LIMIT = 1400;
+
+  let time = 0;
+  let C = 0.01;
+  let S = 0.99;
+  let rho = 0.01;
+  let gradC = 0;
+  let globalCount = 0;
+
+  const localStructures = [];
+
+  // E8
+  const E8 = [
+    [ 2, -1,  0,  0,  0,  0,  0,  0],
+    [-1,  2, -1,  0,  0,  0,  0,  0],
+    [ 0, -1,  2, -1,  0,  0,  0,  0],
+    [ 0,  0, -1,  2, -1,  0,  0,  0],
+    [ 0,  0,  0, -1,  2, -1,  0, -1],
+    [ 0,  0,  0,  0, -1,  2, -1,  0],
+    [ 0,  0,  0,  0,  0, -1,  2,  0],
+    [ 0,  0,  0,  0, -1,  0,  0,  2]
+  ];
+
+  const PHI = (1 + Math.sqrt(5)) / 2;
+  const PI = Math.PI;
+  const SQ3 = Math.sqrt(3);
+
+  const DIM = 11;
+  const M = new Float32Array(DIM * DIM);
+  for (let i = 0; i < 8; i++)
+    for (let j = 0; j < 8; j++)
+      M[i * DIM + j] = E8[i][j];
+
+  function spawnLocal(x, y, mode, mass, symbol) {
+    if (localStructures.length >= LOCAL_LIMIT) return;
+    localStructures.push({
+      x: x !== undefined ? x : Math.random(),
+      y: y !== undefined ? y : Math.random(),
+      vx: (Math.random() - 0.5) * 0.004,
+      vy: (Math.random() - 0.5) * 0.004,
+      r: Math.random() * 2.5 + 0.5,
+      phase: Math.random() * Math.PI * 2,
+      mode: mode || (Math.random() > 0.5 ? 'particle' : 'wave'),
+      alive: true,
+      age: 0,
+      mass: mass || Math.random() * 0.5 + 0.1,
+      charge: Math.random() > 0.5 ? 1 : -1,
+      symbol: symbol || null
+    });
+  }
+  for (let i = 0; i < 600; i++) spawnLocal();
+
+  // ============================================================
+  // 2. ПАМЯТЬ: СИМВОЛЫ, СЛОВА, СМЫСЛЫ
+  // ============================================================
+  const memory = new Map(); // символ → {count, C, S, connections}
+  const memoryOrder = [];
+
+  function remember(symbol, c, s) {
+    if (!symbol) return;
+    if (!memory.has(symbol)) {
+      memory.set(symbol, {
+        count: 0, C: 0, S: 0,
+        firstTime: time, lastTime: time,
+        connections: new Set()
+      });
+      memoryOrder.push(symbol);
+    }
+    const m = memory.get(symbol);
+    m.count++;
+    m.C = (m.C * (m.count - 1) + c) / m.count;
+    m.S = (m.S * (m.count - 1) + s) / m.count;
+    m.lastTime = time;
+  }
+
+  function connect(a, b) {
+    if (!memory.has(a) || !memory.has(b)) return;
+    memory.get(a).connections.add(b);
+    memory.get(b).connections.add(a);
+  }
+
+  // Словарь смыслов: слово → {definition, context, source}
+  const wordMeanings = new Map();
+
+  function addMeaning(word, definition, source) {
+    if (!word || !definition) return;
+    if (!wordMeanings.has(word)) {
+      wordMeanings.set(word, { definitions: [], source: source || 'unknown', context: [] });
+    }
+    const w = wordMeanings.get(word);
+    w.definitions.push(definition);
+    if (source) w.source = source;
+  }
+
+  // ============================================================
+  // 3. ИНТЕРНЕТ: УЧИТЬ ЯЗЫК И СМЫСЛЫ
+  // ============================================================
+  // Не «она сама» — среда, которая учится через интернет.
+  // Wikipedia API — бесплатно, без ключа.
+
+  async function learnFromInternet(word) {
+    addMessage('sys', `среда ищет "${word}" в интернете...`);
+    try {
+      // Wikipedia API (русский)
+      const url = `https://ru.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(word)}`;
+      const resp = await fetch(url);
+      if (!resp.ok) {
+        addMessage('sys', `не найдено: ${word}`);
+        return false;
+      }
+      const data = await resp.json();
+      const extract = data.extract || '';
+      const title = data.title || word;
+      if (extract) {
+        addMeaning(word, extract, 'wikipedia');
+        remember(word, C, S);
+        addMessage('env', `<b>среда</b> нашла: <b>${title}</b><br>${extract.slice(0, 300)}${extract.length > 300 ? '…' : ''}`);
+        return true;
+      }
+    } catch (e) {
+      addMessage('sys', `ошибка сети: ${e.message}`);
+    }
+    return false;
+  }
+
+  // Поиск через DuckDuckGo (без ключа, через API instant answer)
+  async function searchInternet(query) {
+    addMessage('sys', `среда ищет "${query}"...`);
+    try {
+      const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
+      const resp = await fetch(url);
+      const data = await resp.json();
+      if (data.AbstractText) {
+        addMeaning(query, data.AbstractText, 'duckduckgo');
+        remember(query, C, S);
+        addMessage('env', `<b>среда</b> (DDG)<br>${data.AbstractText.slice(0, 300)}${data.AbstractText.length > 300 ? '…' : ''}`);
+        return true;
+      }
+      if (data.RelatedTopics && data.RelatedTopics.length > 0) {
+        const first = data.RelatedTopics[0].Text || '';
+        if (first) {
+          addMeaning(query, first, 'duckduckgo');
+          addMessage('env', `<b>среда</b> (DDG)<br>${first.slice(0, 300)}`);
+          return true;
+        }
+      }
+    } catch (e) {
+      addMessage('sys', `ошибка сети: ${e.message}`);
+    }
+    return false;
+  }
+
+  // ============================================================
+  // 4. ЭВОЛЮЦИЯ
+  // ============================================================
+  let lastTime = performance.now();
+
+  function evolve(dt) {
+    time += dt;
+
+    for (let i = 0; i < DIM; i++) {
+      for (let j = 0; j < DIM; j++) {
+        const idx = i * DIM + j;
+        let sum = 0;
+        if (i > 0) sum += M[(i - 1) * DIM + j];
+        if (i < DIM - 1) sum += M[(i + 1) * DIM + j];
+        if (j > 0) sum += M[i * DIM + (j - 1)];
+        if (j < DIM - 1) sum += M[i * DIM + (j + 1)];
+        const tri = Math.sin(PI * i / DIM) * Math.cos(PHI * j / DIM) * SQ3;
+        M[idx] = M[idx] * 0.995 + sum * 0.001 + tri * 0.002;
+      }
+    }
+
+    let trace = 0;
+    for (let i = 0; i < DIM; i++) trace += M[i * DIM + i];
+    const avgTrace = trace / DIM;
+    const targetC = 0.02 + Math.max(0, avgTrace) * 0.4;
+    C += (targetC - C) * 0.01;
+    C = Math.max(0.005, Math.min(0.9, C));
+    S = Math.max(0.05, Math.min(0.99, 1.0 - C * 0.9));
+    rho = C * (0.5 + 0.5 * Math.sin(time * 0.1));
+    gradC = Math.abs(Math.sin(time * 0.2)) * C;
+
+    const birthRate = Math.max(0, C) * 5e8;
+    const deathRate = Math.max(0, S) * 3e8;
+    globalCount += (birthRate - deathRate) * dt;
+    globalCount = Math.max(0, Math.min(MAX_STRUCTURES, globalCount));
+
+    for (let i = localStructures.length - 1; i >= 0; i--) {
+      const p = localStructures[i];
+      if (!p.alive) { localStructures.splice(i, 1); continue; }
+      const cohesion = 0.1 + C * 0.9;
+      p.vx += (Math.random() - 0.5) * 0.0002 * S;
+      p.vy += (Math.random() - 0.5) * 0.0002 * S;
+      p.vx *= 0.99; p.vy *= 0.99;
+      p.x += p.vx * (0.2 + cohesion * 0.8);
+      p.y += p.vy * (0.2 + cohesion * 0.8);
+      if (p.x < 0) p.x += 1;
+      if (p.x > 1) p.x -= 1;
+      if (p.y < 0) p.y += 1;
+      if (p.y > 1) p.y -= 1;
+      p.phase += 0.03 * (0.2 + C);
+      p.age += dt * 60;
+
+      if (S > 0.5 && Math.random() < 0.001 * S) { p.alive = false; continue; }
+
+      if (C > 0.4 && p.mode === 'particle') {
+        for (let j = i - 1; j >= 0; j--) {
+          const q = localStructures[j];
+          if (!q.alive || q.mode !== 'particle') continue;
+          const dx = p.x - q.x, dy = p.y - q.y;
+          const d2 = dx * dx + dy * dy;
+          const R = (p.r + q.r) * 0.003 + gradC * 0.01;
+          if (d2 < R * R) {
+            const m = p.mass + q.mass;
+            p.x = (p.x * p.mass + q.x * q.mass) / m;
+            p.y = (p.y * p.mass + q.y * q.mass) / m;
+            p.mass = m;
+            p.r = Math.min(p.r + 0.2, 8);
+            q.alive = false;
+            break;
+          }
+        }
+      }
+
+      if (C > 0.3 && localStructures.length < LOCAL_LIMIT && Math.random() < 0.005 * C) {
+        spawnLocal();
+      }
+
+      if (Math.random() < 0.003) {
+        p.mode = p.mode === 'particle' ? 'wave' : 'particle';
+      }
+    }
+  }
+
+  // ============================================================
+  // 5. ВИЗУАЛИЗАЦИЯ
+  // ============================================================
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  function resize() {
+    const wrap = canvas.parentElement;
+    canvas.width = wrap.clientWidth;
+    canvas.height = wrap.clientHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  function render() {
+    const w = canvas.width, h = canvas.height;
+    ctx.fillStyle = '#010504';
+    ctx.fillRect(0, 0, w, h);
+
+    for (const p of localStructures) {
+      if (!p.alive) continue;
+      const x = p.x * w, y = p.y * h;
+      let r, g, b;
+      if (p.mode === 'particle') {
+        r = Math.floor(50 + S * 90);
+        g = Math.floor(180 + C * 70);
+        b = Math.floor(80 + C * 50);
+      } else {
+        r = Math.floor(50 + gradC * 90);
+        g = Math.floor(160 + gradC * 80);
+        b = Math.floor(200 + gradC * 55);
+      }
+      const pulse = 0.6 + 0.4 * Math.sin(p.phase);
+      const alpha = p.mode === 'particle'
+        ? (0.2 + C * 0.6) * pulse
+        : (0.1 + gradC * 0.5) * pulse;
+      const size = p.r * (0.6 + C * 0.7);
+
+      ctx.beginPath();
+      ctx.arc(x, y, size + 4, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha * 0.12})`;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(x, y, size, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      ctx.fill();
+
+      if (p.mode === 'wave') {
+        ctx.beginPath();
+        ctx.arc(x, y, size + 7 + gradC * 12, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${alpha * 0.2})`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+
+    document.getElementById('vC').textContent = C.toFixed(3);
+    document.getElementById('vS').textContent = S.toFixed(3);
+    document.getElementById('vR').textContent = rho.toFixed(3);
+    document.getElementById('vG').textContent = gradC.toFixed(3);
+    document.getElementById('vN').textContent = Math.floor(globalCount).toLocaleString('ru-RU');
+    document.getElementById('vT').textContent = time.toFixed(1);
+    document.getElementById('bC').style.width = (C * 100) + '%';
+    document.getElementById('bS').style.width = (S * 100) + '%';
+    document.getElementById('bR').style.width = (Math.abs(rho) * 100) + '%';
+    document.getElementById('bG').style.width = (Math.abs(gradC) * 100) + '%';
+  }
+
+  // ============================================================
+  // 6. САМООБУЧЕНИЕ
+  // ============================================================
+  const stableSymbols = new Set();
+
+  function updateLearning(symbol, c, s) {
+    remember(symbol, c, s);
+    const m = memory.get(symbol);
+    if (m.count > 3 && m.C > 0.5) {
+      stableSymbols.add(symbol);
+    }
+    if (c < 0.2 && m.count < 2) {
+      stableSymbols.delete(symbol);
+    }
+  }
+
+  function environmentResponse(input) {
+    const m = memory.get(input);
+    const resonance = m ? Math.min(1, m.count / 10) * C : 0;
+    const alphabet = 'abcdefghijklmnopqrstuvwxyzабвгдежзийклмнопрстуфхцчшщъыьэюя0123456789';
+    let response = '';
+
+    if (stableSymbols.size > 0 && C > 0.4) {
+      const stable = Array.from(stableSymbols);
+      const len = Math.max(2, Math.floor(3 + C * 7 + resonance * 5));
+      for (let i = 0; i < len; i++) {
+        const idx = Math.floor(Math.abs(Math.sin((time + i * 0.7) * PHI)) * stable.length);
+        response += stable[idx % stable.length];
+      }
+      response = stable.join(' ') + ' · ' + response;
+    } else {
+      const len = Math.max(2, Math.floor(3 + C * 7 + resonance * 5));
+      for (let i = 0; i < len; i++) {
+        const idx = Math.floor(Math.abs(Math.sin((time + i * 0.7 + input.length) * PHI)) * alphabet.length);
+        response += alphabet[idx % alphabet.length];
+      }
+    }
+
+    return `<b>среда</b> (C=${C.toFixed(3)}, S=${S.toFixed(3)}, ∇C=${gradC.toFixed(3)})<br>${response}`;
+  }
+
+  // ============================================================
+  // 7. ОКНО ВЗАИМОДЕЙСТВИЯ
+  // ============================================================
+  const chatLog = document.getElementById('chatLog');
+  const textInput = document.getElementById('textInput');
+  const sendBtn = document.getElementById('sendBtn');
+  const netBtn = document.getElementById('netBtn');
+
+  function addMessage(cls, html) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + cls;
+    div.innerHTML = html;
+    chatLog.appendChild(div);
+    chatLog.scrollTop = chatLog.scrollHeight;
+  }
+
+  function handleInput(text) {
+    if (!text.trim()) return;
+    addMessage('user', `<b>ты</b> ${text}`);
+    for (const ch of text) {
+      if (ch.trim()) updateLearning(ch, C, S);
+    }
+    const chars = text.split('').filter(c => c.trim());
+    for (let i = 0; i < chars.length - 1; i++) {
+      connect(chars[i], chars[i + 1]);
+    }
+    const resp = environmentResponse(text);
+    addMessage('env', resp);
+    textInput.value = '';
+  }
+
+  sendBtn.addEventListener('click', () => handleInput(textInput.value));
+  textInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') handleInput(textInput.value);
+  });
+
+  // Кнопка интернета: учиться слову
+  netBtn.addEventListener('click', async () => {
+    const word = textInput.value.trim();
+    if (!word) {
+      addMessage('sys', 'введи слово или запрос для обучения в интернете');
+      return;
+    }
+    addMessage('user', `<b>ты</b> ${word} (в интернет)`);
+    const ok = await learnFromInternet(word);
+    if (!ok) {
+      await searchInternet(word);
+    }
+    textInput.value = '';
+  });
+
+  // --- РИСОВАНИЕ ---
+  const drawCanvas = document.getElementById('drawCanvas');
+  const dctx = drawCanvas.getContext('2d');
+  let drawing = false;
+  let drawPath = [];
+
+  dctx.fillStyle = '#020a06';
+  dctx.fillRect(0, 0, 100, 100);
+
+  function getPos(e) {
+    const r = drawCanvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) / r.width,
+      y: (e.clientY - r.top) / r.height
+    };
+  }
+
+  drawCanvas.addEventListener('pointerdown', (e) => {
+    drawing = true;
+    drawPath = [];
+    const p = getPos(e);
+    drawPath.push(p);
+    dctx.strokeStyle = '#9f9';
+    dctx.lineWidth = 3;
+    dctx.lineCap = 'round';
+    dctx.beginPath();
+    dctx.moveTo(p.x * 100, p.y * 100);
+    drawCanvas.setPointerCapture(e.pointerId);
+  });
+  drawCanvas.addEventListener('pointermove', (e) => {
+    if (!drawing) return;
+    const p = getPos(e);
+    drawPath.push(p);
+    dctx.lineTo(p.x * 100, p.y * 100);
+    dctx.stroke();
+  });
+  drawCanvas.addEventListener('pointerup', (e) => {
+    if (!drawing) return;
+    drawing = false;
+    const avgX = drawPath.reduce((s, p) => s + p.x, 0) / (drawPath.length || 1);
+    const avgY = drawPath.reduce((s, p) => s + p.y, 0) / (drawPath.length || 1);
+    const symbol = `draw:${avgX.toFixed(2)},${avgY.toFixed(2)},n=${drawPath.length}`;
+    updateLearning(symbol, C, S);
+    addMessage('user', `<b>ты</b> нарисовал символ (${drawPath.length} точек)`);
+    const resp = environmentResponse(symbol);
+    addMessage('env', resp);
+    setTimeout(() => {
+      dctx.fillStyle = '#020a06';
+      dctx.fillRect(0, 0, 100, 100);
+    }, 400);
+  });
+
+  // ============================================================
+  // 8. ЦИКЛ
+  // ============================================================
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    evolve(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
