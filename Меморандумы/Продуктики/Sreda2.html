@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metamediunum — среда · структуры · взаимодействие</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #000;
+    overflow: hidden;
+    font-family: 'Courier New', monospace;
+    color: #8fa;
+  }
+  canvas { display: block; }
+  #hud {
+    position: fixed;
+    top: 16px; left: 20px;
+    pointer-events: none;
+    font-size: 11px;
+    line-height: 1.7;
+    color: rgba(140, 255, 170, 0.7);
+    text-shadow: 0 0 10px rgba(0, 255, 120, 0.25);
+    z-index: 10;
+  }
+  #hud .title {
+    font-size: 15px;
+    letter-spacing: 6px;
+    color: rgba(180, 255, 200, 0.9);
+    margin-bottom: 4px;
+  }
+  #hud .sub {
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: rgba(100, 200, 140, 0.45);
+    margin-bottom: 10px;
+  }
+  #hud .stat span { color: rgba(220, 255, 235, 0.95); }
+  #hud .bar {
+    display: inline-block;
+    width: 70px; height: 3px;
+    background: rgba(80, 160, 100, 0.2);
+    vertical-align: middle;
+    margin-left: 5px;
+    position: relative;
+  }
+  #hud .bar i {
+    display: block; height: 100%;
+    background: linear-gradient(90deg, #3a6, #9f9);
+    box-shadow: 0 0 8px rgba(0,255,120,0.6);
+  }
+  #legend {
+    position: fixed;
+    top: 16px; right: 20px;
+    text-align: right;
+    font-size: 10px;
+    line-height: 1.9;
+    color: rgba(100, 200, 140, 0.5);
+    pointer-events: none;
+    z-index: 10;
+  }
+  #legend .row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  #legend .dot { width: 8px; height: 8px; border-radius: 50%; }
+  #log {
+    position: fixed;
+    bottom: 16px; left: 20px;
+    width: 360px;
+    max-height: 140px;
+    overflow-y: auto;
+    font-size: 10px;
+    line-height: 1.5;
+    color: rgba(120, 220, 160, 0.75);
+    pointer-events: none;
+    z-index: 10;
+  }
+  #log .entry { margin-bottom: 2px; }
+  #log .entry .t { color: rgba(100, 180, 140, 0.4); }
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(80, 160, 100, 0.3); border-radius: 2px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="title">METAMEDIUNUM</div>
+  <div class="sub">СРЕДА · СТРУКТУРЫ · ВЗАИМОДЕЙСТВИЕ</div>
+  <div class="stat">
+    C<sub>среды</sub> <span id="vC">1.000</span><span class="bar"><i id="bC"></i></span><br>
+    S<sub>среды</sub> <span id="vS">0.000</span><span class="bar"><i id="bS"></i></span><br>
+    ρ<sub>C</sub> <span id="vR">0.000</span><span class="bar"><i id="bR"></i></span><br>
+    ∇C <span id="vG">0.000</span><span class="bar"><i id="bG"></i></span><br>
+    структур <span id="vN">0</span> · удержано <span id="vH">0</span>
+  </div>
+</div>
+
+<div id="legend">
+  <div class="row"><span>среда (C=1)</span><span class="dot" style="background:#6f6"></span></div>
+  <div class="row"><span>структура (C локальная)</span><span class="dot" style="background:#6cf"></span></div>
+  <div class="row"><span>шум (от структур)</span><span class="dot" style="background:#f66"></span></div>
+  <div class="row"><span>горизонт</span><span class="dot" style="background:#ff0"></span></div>
+</div>
+
+<div id="log"></div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  const W = 2560, H = 1440;
+  let scale = 1;
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    canvas.style.width = window.innerWidth + 'px';
+    canvas.style.height = window.innerHeight + 'px';
+    scale = Math.min(canvas.width / W, canvas.height / H);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // ============================================================
+  // СРЕДА: АБСОЛЮТНАЯ КОГЕРЕНТНОСТЬ
+  // ============================================================
+  // Среда — не «C = 0.02». Среда — абсолютная когерентность.
+  // У каждой структуры — своя C. Шум — от структур.
+  // Плотность создаёт порядок. Структуры взаимодействуют.
+
+  let time = 0;
+  let C_env = 1.0;          // среда — абсолютная когерентность
+  let S_env = 0.0;          // шум среды — от структур
+  let rho = 0.01;           // плотность — создаёт порядок
+  let gradC = 0;
+  let globalCount = 0;
+
+  const MAX_STRUCTURES = 100_000_000_000;
+  const LOCAL_LIMIT = 1200;
+
+  // Поле — среда (сетка). Не «источник C» — «среда».
+  const GRID = 80;
+  const field = new Float32Array(GRID * GRID);
+  for (let i = 0; i < GRID * GRID; i++) {
+    field[i] = 1.0; // среда — когерентна
+  }
+
+  // Структуры — каждая со своей C.
+  const structures = [];
+  function spawnStructure(x, y, localC, mass) {
+    if (structures.length >= LOCAL_LIMIT) return;
+    structures.push({
+      x: x !== undefined ? x : Math.random(),
+      y: y !== undefined ? y : Math.random(),
+      vx: (Math.random() - 0.5) * 0.004,
+      vy: (Math.random() - 0.5) * 0.004,
+      r: Math.random() * 2.5 + 0.5,
+      phase: Math.random() * Math.PI * 2,
+      mode: Math.random() > 0.5 ? 'particle' : 'wave',
+      alive: true,
+      age: 0,
+      mass: mass || Math.random() * 0.5 + 0.1,
+      C: localC !== undefined ? localC : Math.random() * 0.8 + 0.1, // локальная C
+      S: 1.0 - (localC !== undefined ? localC : 0.5),                // локальный шум
+      charge: Math.random() > 0.5 ? 1 : -1
+    });
+  }
+  for (let i = 0; i < 800; i++) spawnStructure();
+
+  // ============================================================
+  // ЛОГ
+  // ============================================================
+  const logEl = document.getElementById('log');
+  let logCount = 0;
+  function log(msg) {
+    const div = document.createElement('div');
+    div.className = 'entry';
+    div.innerHTML = `<span class="t">${time.toFixed(1)}с</span> ${msg}`;
+    logEl.appendChild(div);
+    logCount++;
+    if (logCount > 40) {
+      logEl.removeChild(logEl.firstChild);
+      logCount--;
+    }
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  // ============================================================
+  // ЭВОЛЮЦИЯ: СТРУКТУРЫ ВЗАИМОДЕЙСТВУЮТ
+  // ============================================================
+  let lastTime = performance.now();
+  let lastLogTime = 0;
+
+  function evolve(dt) {
+    time += dt;
+
+    // 1. Среда — абсолютная когерентность. Не «C = 0.02».
+    C_env = 1.0;
+
+    // 2. Шум среды — от структур. Не «поле» — «структуры».
+    // Считаем средний шум структур.
+    let sumS = 0, sumC = 0, held = 0;
+    for (const p of structures) {
+      if (!p.alive) continue;
+      sumS += p.S;
+      sumC += p.C;
+      if (p.C > 0.3) held++;
+    }
+    const avgS = structures.length > 0 ? sumS / structures.length : 0;
+    const avgC = structures.length > 0 ? sumC / structures.length : 0;
+    S_env = avgS; // шум среды — от структур
+
+    // 3. Плотность создаёт порядок. Не «среднее» — «удержание».
+    // ρ_C растёт, когда структуры удерживаются (C > 0.3).
+    const heldRatio = held / Math.max(1, structures.length);
+    rho = 0.01 + heldRatio * 0.9;
+    rho = Math.max(0.01, Math.min(0.99, rho));
+
+    // 4. ∇C — градиент. Не «среднее» — «граница».
+    gradC = Math.abs(Math.sin(time * 0.3)) * avgC;
+
+    // 5. 100B структур — поток.
+    const birthRate = Math.max(0, rho) * 5e9;
+    const deathRate = Math.max(0, avgS) * 3e9;
+    globalCount += (birthRate - deathRate) * dt;
+    globalCount = Math.max(0, Math.min(MAX_STRUCTURES, globalCount));
+
+    // Лог раз в 1.5 секунды
+    if (time - lastLogTime > 1.5) {
+      lastLogTime = time;
+      log(`C_среды=${C_env.toFixed(3)} S_среды=${S_env.toFixed(3)} ρ=${rho.toFixed(3)} ∇C=${gradC.toFixed(3)} удержано=${held}/${structures.length} структур=${Math.floor(globalCount).toLocaleString('ru-RU')}`);
+    }
+
+    // 6. Структуры взаимодействуют — C, S, друг с другом.
+    for (let i = structures.length - 1; i >= 0; i--) {
+      const p = structures[i];
+      if (!p.alive) { structures.splice(i, 1); continue; }
+
+      // Локальная C структуры — от среды и от себя.
+      // Среда абсолютно когерентна, но структура «удерживает» свою C.
+      // C структуры растёт, когда она «резонирует» со средой (C_env = 1).
+      p.C += (C_env - p.C) * 0.01 * p.C; // резонанс со средой
+      p.C = Math.max(0.01, Math.min(0.99, p.C));
+      p.S = 1.0 - p.C;
+
+      // Движение — зависит от локальной C
+      const cohesion = 0.1 + p.C * 0.9;
+      p.vx += (Math.random() - 0.5) * 0.001 * p.S;
+      p.vy += (Math.random() - 0.5) * 0.001 * p.S;
+      p.vx *= 0.98; p.vy *= 0.98;
+      p.x += p.vx * (0.4 + cohesion * 0.8);
+      p.y += p.vy * (0.4 + cohesion * 0.8);
+      if (p.x < 0) p.x += 1;
+      if (p.x > 1) p.x -= 1;
+      if (p.y < 0) p.y += 1;
+      if (p.y > 1) p.y -= 1;
+      p.phase += 0.05 * (0.2 + p.C);
+      p.age += dt * 60;
+
+      // Распад при высоком локальном S — структура «не удерживается»
+      if (p.S > 0.7 && Math.random() < 0.01 * p.S) {
+        p.alive = false;
+        continue;
+      }
+
+      // Резонанс: слияние при высокой локальной C
+      if (p.C > 0.4 && p.mode === 'particle') {
+        for (let j = i - 1; j >= 0; j--) {
+          const q = structures[j];
+          if (!q.alive || q.mode !== 'particle') continue;
+          const dx = p.x - q.x, dy = p.y - q.y;
+          const d2 = dx * dx + dy * dy;
+          const R = (p.r + q.r) * 0.008 + gradC * 0.02;
+          if (d2 < R * R) {
+            // Слияние: новая структура с усреднённой C
+            const m = p.mass + q.mass;
+            p.x = (p.x * p.mass + q.x * q.mass) / m;
+            p.y = (p.y * p.mass + q.y * q.mass) / m;
+            p.mass = m;
+            p.C = (p.C * p.mass + q.C * q.mass) / m;
+            p.S = 1.0 - p.C;
+            p.r = Math.min(p.r + 0.3, 10);
+            q.alive = false;
+            break;
+          }
+        }
+      }
+
+      // Рождение при высокой плотности
+      if (rho > 0.3 && structures.length < LOCAL_LIMIT && Math.random() < 0.01 * rho) {
+        spawnStructure();
+      }
+
+      // Двойственность: переключение модуса
+      if (Math.random() < 0.01) {
+        p.mode = p.mode === 'particle' ? 'wave' : 'particle';
+      }
+    }
+  }
+
+  // ============================================================
+  // РЕНДЕР
+  // ============================================================
+  function render() {
+    const w = canvas.width, h = canvas.height;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, w, h);
+
+    // Среда — абсолютная когерентность (фон)
+    // Не «поле» — «среда». Мягкий зелёный градиент.
+    const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.5, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.7);
+    bgGrad.addColorStop(0, `rgba(20, 60, 40, ${0.1 + C_env * 0.05})`);
+    bgGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Горизонт ∇C
+    const cx = w * 0.5, cy = h * 0.5;
+    const maxR = Math.min(w, h) * 0.42;
+    const grad = ctx.createRadialGradient(cx, cy, maxR * 0.05, cx, cy, maxR);
+    grad.addColorStop(0, `rgba(80, 220, 140, ${0.015 + gradC * 0.03})`);
+    grad.addColorStop(0.5, `rgba(80, 180, 120, ${0.008 + gradC * 0.015})`);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Структуры — каждая со своей C
+    for (const p of structures) {
+      if (!p.alive) continue;
+      const x = p.x * w, y = p.y * h;
+
+      // Цвет: локальная C (зелёный), локальный S (красный), ∇C (голубой)
+      const localC = p.C;
+      const localS = p.S;
+      let r, g, b;
+      if (p.mode === 'particle') {
+        r = Math.floor(50 + localS * 90);
+        g = Math.floor(180 + localC * 70);
+        b = Math.floor(80 + localC * 50);
+      } else {
+        r = Math.floor(50 + gradC * 90);
+        g = Math.floor(160 + gradC * 80);
+        b = Math.floor(200 + gradC * 55);
+      }
+      const pulse = 0.6 + 0.4 * Math.sin(p.phase);
+      const alpha = (0.2 + localC * 0.6) * pulse;
+      const size = p.r * scale * (0.5 + localC * 0.6);
+
+      ctx.beginPath();
+      ctx.arc(x, y, size + (4 + localC * 6) * scale, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha * 0.12})`;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(x, y, size, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      ctx.fill();
+
+      if (p.mode === 'wave') {
+        ctx.beginPath();
+        ctx.arc(x, y, size + (7 + gradC * 12) * scale, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${alpha * 0.2})`;
+        ctx.lineWidth = 1 * scale;
+        ctx.stroke();
+      }
+    }
+
+    // HUD
+    document.getElementById('vC').textContent = C_env.toFixed(3);
+    document.getElementById('vS').textContent = S_env.toFixed(3);
+    document.getElementById('vR').textContent = rho.toFixed(3);
+    document.getElementById('vG').textContent = gradC.toFixed(3);
+    document.getElementById('vN').textContent = structures.length;
+    let held = 0;
+    for (const p of structures) if (p.alive && p.C > 0.3) held++;
+    document.getElementById('vH').textContent = held;
+    document.getElementById('bC').style.width = (C_env * 100) + '%';
+    document.getElementById('bS').style.width = (S_env * 100) + '%';
+    document.getElementById('bR').style.width = (Math.abs(rho) * 100) + '%';
+    document.getElementById('bG').style.width = (Math.abs(gradC) * 100) + '%';
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    evolve(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
